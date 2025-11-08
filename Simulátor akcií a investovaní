@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<title>Simulátor investic + minihry</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  body { font-family: Arial; background: #1e1e1e; color: #fff; text-align: center; }
+  table { margin: 20px auto; border-collapse: collapse; width: 90%; }
+  th, td { padding: 10px; border: 1px solid #fff; }
+  button { padding: 5px 10px; margin: 2px; cursor: pointer; }
+  canvas { background: #fff; margin: 20px auto; display: block; }
+  .job-section { margin-top: 30px; }
+  .job-section button { font-size: 16px; padding: 10px 15px; }
+</style>
+</head>
+<body>
+
+<h1>Simulátor investic + miniher</h1>
+<h2>Tvůj zůstatek: $<span id="money">10000</span></h2>
+
+<table>
+  <thead>
+    <tr>
+      <th>Aktivum</th>
+      <th>Cena</th>
+      <th>Množství</th>
+      <th>Změna</th>
+      <th>Typ</th>
+      <th>Akce</th>
+    </tr>
+  </thead>
+  <tbody id="assets"></tbody>
+</table>
+
+<canvas id="priceChart" width="900" height="400"></canvas>
+
+<div class="job-section">
+  <h2>Vedlejší práce</h2>
+  <button onclick="doPizza()">Dělej pizzu 🍕</button>
+  <button onclick="doCashier()">Pracuj jako pokladník 🛒</button>
+  <p id="jobMessage"></p>
+</div>
+
+<script>
+let money = 10000;
+
+// Aktivní aktiva – různé typy: akcie, krypto, veterán, obraz, nemovitost
+const assets = [
+  { name: "Tesla", price: 250, qty: 0, history: [250], color: 'red', type: 'Akcie', volatility: 0.01 },
+  { name: "Samsung", price: 80, qty: 0, history: [80], color: 'blue', type: 'Akcie', volatility: 0.01 },
+  { name: "Bitcoin", price: 30000, qty: 0, history: [30000], color: 'orange', type: 'Krypto', volatility: 0.02 },
+  { name: "Ethereum", price: 2000, qty: 0, history: [2000], color: 'green', type: 'Krypto', volatility: 0.02 },
+  { name: "Veterán – Mustang", price: 50000, qty: 0, history: [50000], color: 'purple', type: 'Veterán', volatility: 0.005 },
+  { name: "Obraz – Mona Lisa Replica", price: 100000, qty: 0, history: [100000], color: 'gold', type: 'Obraz', volatility: 0.003 },
+  { name: "Dům – Vila", price: 300000, qty: 0, history: [300000], color: 'brown', type: 'Nemovitost', volatility: 0.002 }
+];
+
+// Tabulka aktiv
+function updateTable() {
+  document.getElementById('money').innerText = money.toFixed(2);
+  const tbody = document.getElementById('assets');
+  tbody.innerHTML = '';
+  assets.forEach((a, i) => {
+    const change = a.history.length > 1 ? a.price - a.history[a.history.length-2] : 0;
+    const row = document.createElement('tr');
+    row.innerHTML = `
+      <td>${a.name}</td>
+      <td>$${a.price.toFixed(2)}</td>
+      <td>${a.qty}</td>
+      <td style="color:${change>=0?'#0f0':'#f00'}">${change>=0?'+':''}${change.toFixed(2)}</td>
+      <td>${a.type}</td>
+      <td>
+        <button onclick="buy(${i})">Koupit</button>
+        <button onclick="sell(${i})">Prodat</button>
+      </td>
+    `;
+    tbody.appendChild(row);
+  });
+}
+
+// Nákup a prodej
+function buy(i) {
+  if (money >= assets[i].price) {
+    money -= assets[i].price;
+    assets[i].qty += 1;
+    updateTable();
+  } else {
+    alert("Nemáš dost peněz!");
+  }
+}
+
+function sell(i) {
+  if (assets[i].qty > 0) {
+    money += assets[i].price;
+    assets[i].qty -= 1;
+    updateTable();
+  } else {
+    alert("Nemáš co prodat!");
+  }
+}
+
+// Fluktuace cen – rychlost podle volatility
+const gameSpeed = 1500; // 1,5s tick
+function fluctuatePrices() {
+  assets.forEach(a => {
+    let change = a.price * (Math.random() * a.volatility*2 - a.volatility);
+    a.price = Math.max(1, a.price + change);
+    a.history.push(a.price);
+    if (a.history.length > 30) a.history.shift();
+  });
+  updateTable();
+  updateChart();
+}
+
+// Graf
+const ctx = document.getElementById('priceChart').getContext('2d');
+const priceChart = new Chart(ctx, {
+  type: 'line',
+  data: {
+    labels: Array(30).fill(''),
+    datasets: assets.map(a => ({
+      label: a.name,
+      data: a.history,
+      borderColor: a.color,
+      tension: 0.2,
+      fill: false
+    }))
+  },
+  options: {
+    responsive: false,
+    plugins: { legend: { labels: { color: '#000' } } },
+    scales: { y: { beginAtZero: false } }
+  }
+});
+
+function updateChart() {
+  priceChart.data.datasets.forEach((dataset, i) => {
+    dataset.data = assets[i].history;
+  });
+  priceChart.update();
+}
+
+// Minihry – pizza delivery
+function doPizza() {
+  const earnings = Math.floor(Math.random() * 150 + 50);
+  money += earnings;
+  document.getElementById('jobMessage').innerText = `Dělal jsi pizzu a vydělal ${earnings}$!`;
+  updateTable();
+}
+
+// Minihry – pokladník
+function doCashier() {
+  const success = Math.random() < 0.8;
+  let earnings;
+  if (success) {
+    earnings = Math.floor(Math.random() * 120 + 30);
+    document.getElementById('jobMessage').innerText = `Správně jsi obsloužil zákazníka a vydělal ${earnings}$!`;
+  } else {
+    earnings = 0;
+    document.getElementById('jobMessage').innerText = `Zákazník čekal moc dlouho, nic jsi nevydělal.`;
+  }
+  money += earnings;
+  updateTable();
+}
+
+// Start
+updateTable();
+setInterval(fluctuatePrices, gameSpeed);
+</script>
+
+</body>
+</html>
